@@ -1,0 +1,61 @@
+// =====================================================================
+// Olist E-Commerce Dashboard  |  Power BI DAX measures
+// All measures live in the table: Measures_
+// Rule used for all ratios: total / total (never average of ratios)
+// =====================================================================
+
+// ---------- Sales ----------
+Total Sales = SUM('load fact_sales'[price])
+
+Total Orders = DISTINCTCOUNT('load fact_sales'[order_id])
+
+Avg Order Value = DIVIDE([Total Sales], [Total Orders])
+
+// ---------- Customers ----------
+Total Customers =
+CALCULATE(
+    DISTINCTCOUNT('load dim_customer'[customer_unique_id]),
+    'load fact_sales'
+)
+
+Repeat Customers =
+COUNTROWS(
+    FILTER(
+        VALUES('load dim_customer'[customer_unique_id]),
+        CALCULATE(DISTINCTCOUNT('load fact_sales'[order_id])) > 1
+    )
+)
+
+Repeat Customers % = DIVIDE([Repeat Customers], [Total Customers])
+
+One-time Customers = [Total Customers] - [Repeat Customers]
+
+// ---------- Growth ----------
+Sales LY =
+CALCULATE(
+    [Total Sales],
+    SAMEPERIODLASTYEAR('load dim_date'[date])
+)
+
+Sales YoY % =
+DIVIDE(
+    [Total Sales] - [Sales LY],
+    [Sales LY]
+)
+
+// ---------- Delivery (calculated per order, not per item) ----------
+Avg Delivery Days =
+AVERAGEX(
+    VALUES('load fact_sales'[order_id]),
+    CALCULATE(MAX('load fact_sales'[delivery_days]))
+)
+
+Delivered Orders =
+CALCULATE([Total Orders], 'load fact_sales'[order_status] = "delivered")
+
+Late Orders =
+CALCULATE([Total Orders], 'load fact_sales'[is_late] = TRUE())
+
+Late Delivery % = DIVIDE([Late Orders], [Delivered Orders])
+
+Freight % of Sales = DIVIDE(SUM('load fact_sales'[freight_value]), [Total Sales])
